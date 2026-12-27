@@ -100,9 +100,10 @@ function dibujarCara(g,R,P){
   const con=(d,f)=>{const q=prof(d);return(x,y)=>{const r=f(x,y);return q(r[0],r[1])}};
   // Las partes con pinceles se dibujan una vez como imagen y después solo se deforman.
   const poner=(id,ts,fn,{solo,xs,ys}={})=>{
-    if(!ts.some(texturado))return pintar(g,ts,fn,solo);
-    const k=R.res||1,m=R.capas||(R.capas={});let C=m[id];
-    if(!C||C.k!==k||C.v!==version){C=m[id]=capa(ts,k)||{k};C.v=version}
+    let C=R.fijas?.[id]; // imágenes ya hechas (versión para celular)
+    if(!C&&!ts.some(texturado))return pintar(g,ts,fn,solo);
+    const k=R.res||1,m=R.capas||(R.capas={}),fija=!!C;C=C||m[id];
+    if(!fija&&(!C||C.k!==k||C.v!==version)){C=m[id]=capa(ts,k)||{k};C.v=version}
     if(!C.w)return;const X=xs?Array.from({length:xs+1},(_,i)=>C.x+C.w*i/xs):null,Y=ys&&(x=>ys(x,C));
     for(const c of solo?[solo]:['f','l'])malla(g,C,c,fn,X,Y);
   };
@@ -120,7 +121,7 @@ function dibujarCara(g,R,P){
     const pb=caja(o.pup),mx=Math.max((o.b.w-pb.w)*.42,pb.w*.12),my=Math.max((o.b.h-pb.h)*.42,pb.h*.08);
     const v=(x,y)=>f(x+P.gx*mx,y+P.gy*my);v.k=c;poner('pup'+i,o.pup,v);g.restore()}
     poner('ojo'+i,o.t,f,{solo:'l'}); // el borde del ojo queda sobre la pupila
-    if(c<.4&&o.t.some(texturado)){const e=(o.t.find(texturado).p[2]||8)*.38*(1-c/.4),n=Math.ceil(e/1.5);for(let d=-n;d<=n;d++)if(d)poner('ojo'+i,o.t,(x,y)=>{const r=f(x,y);return[r[0],r[1]+d*e/n]},{solo:'l'})} // que el ojo cerrado no quede finito
+    if(c<.4&&(R.fijas?.['ojo'+i]||o.t.some(texturado))){const e=((o.t.find(texturado)||o.t.find(t=>!t.f&&!t.e))?.p[2]||8)*.38*(1-c/.4),n=Math.ceil(e/1.5);for(let d=-n;d<=n;d++)if(d)poner('ojo'+i,o.t,(x,y)=>{const r=f(x,y);return[r[0],r[1]+d*e/n]},{solo:'l'})} // que el ojo cerrado no quede finito
   });
   // Con boca abierta dibujada: se muestra ese dibujo, aplastado según cuánto se abre.
   if(A&&(P.jaw>.12||!B)){

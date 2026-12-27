@@ -1,7 +1,8 @@
+// VISOR 2
 {
 const $=i=>document.getElementById(i),lona=$('escena'),s=lona.getContext('2d'),video=$('video');
 const di=t=>{if($('msg').textContent!==t)$('msg').textContent=t};
-let rig=null,marco=null,fondo='#f8c62b',P={...REPOSO};
+let rig=null,marco=null,fondo='#f8c62b',fuerza=1.2,P={...REPOSO};
 let motor='GPU';try{motor=localStorage.getItem('motor')||'GPU'}catch{}
 let det=null,flujo=null,base=null,muestras=[],ultV=-1,ultCara=null,vistoEn=0,ocupado=false,quiere=false,ultDet=0,offline='todavía no';
 let cuadros=0,fps=0,detN=0,detPS=0,detMs=0,cuenta=performance.now(),usado='';
@@ -25,7 +26,7 @@ function medir(r){
   return o;
 }
 function pose(o){ // izquierda de la persona = izquierda de la pantalla (espejo)
-  const F=1.2,b=base;
+  const F=fuerza,b=base;
   const v=(k,tope=1)=>{const r=Math.min(b[k]||0,tope*(k.startsWith('brow')?.85:.6));return lim(((o[k]||0)-r)/(tope-r))},f=(k,tope)=>lim(v(k,tope)*F,0,1.25);
   const ceja=L=>lim((v('browOuterUp'+L,.8)*.6+v('browInnerUp',.8)*.6-v('browDown'+L,.7)*.8)*F,-1,1.4);
   const g2=k=>(o[k]||0)-(b[k]||0);
@@ -77,10 +78,10 @@ async function modelo(){
   try{det=await abrir(motor);usado=motor}catch(e){if(motor==='CPU')throw e;det=await abrir('CPU');usado='CPU (GPU falló)'}
 }
 function soltar(){const f=flujo;flujo=null;f?.getTracks().forEach(t=>{t.onended=null;t.stop()});video.srcObject=null;ultCara=null}
-function detener(){quiere=false;soltar();$('empezar').hidden=false}
+function detener(){quiere=false;soltar();$('empezar').hidden=!rig}
 const recalibrar=()=>{base=null;muestras=[];ultCara=null;vistoEn=performance.now();di('Mirá al frente con cara neutra un segundo…')};
 async function empezar(){
-  if(ocupado)return;ocupado=true;quiere=true;$('empezar').hidden=true;
+  if(ocupado)return;ocupado=true;quiere=true;$('empezar').hidden=$('tip').hidden=true;
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(new Error(),{name:isSecureContext?'SinCamara':'SinHttps'});
     di('Permití el uso de la cámara. El video no sale de tu teléfono.');
@@ -109,10 +110,56 @@ $('calibrar').onclick=()=>{$('datos').hidden=true;if(flujo&&det)recalibrar()};
 $('apagar').onclick=()=>{$('datos').hidden=true;detener();di('')};
 $('motor').onclick=()=>{try{localStorage.setItem('motor',motor==='GPU'?'CPU':'GPU')}catch{}location.reload()};
 
-fetch('retrato.json').then(r=>r.json()).then(r=>{
-  const p=Object.fromEntries(IDS.map(i=>[i,leer(JSON.stringify(r.partes[i]||[]))]));
-  rig=armar(p);marco=caja(IDS.filter(i=>i!=='abierta').flatMap(i=>p[i]));fondo=/^#[0-9a-f]{6}$/i.test(r.fondo)?r.fondo:fondo;
-}).catch(()=>di('No se pudo cargar el retrato. Revisá la conexión y recargá.'));
+/* ---------- Retrato: viene cerrado y la clave está en el enlace, después del # ---------- */
+const comoApp=matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
+const iOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+let quien=null; // {id,clave}
+const enlace=()=>`${location.origin}${location.pathname}?r=${quien.id}#${quien.clave}`;
+function buscar(){
+  const id=new URLSearchParams(location.search).get('r')||'',clave=location.hash.slice(1),bien=q=>q&&/^[\w-]{16,40}$/.test(q.id)&&/^[\w-]{22}$/.test(q.clave);
+  if(bien({id,clave}))return{id,clave};
+  let v=null;try{v=JSON.parse(localStorage.getItem('retrato'))}catch{}
+  return bien(v)&&(!id||id===v.id)?v:null;
+}
+async function traer(id){ // primero lo guardado en el teléfono
+  const f='r/'+id+'.txt',c=await caches.open('mis-retratos').catch(()=>null),h=await c?.match(f);if(h)return h.arrayBuffer();
+  const u=location.hostname.match(/^([\w-]+)\.github\.io$/)?.[1],p=location.pathname.split('/')[1];
+  const de=u?[[`https://raw.githubusercontent.com/${u}/${p}/retratos/${f}`],[`https://api.github.com/repos/${u}/${p}/contents/${f}?ref=retratos`,{headers:{accept:'application/vnd.github.raw+json'}}]]:[[f]];
+  let falta=false;
+  for(const[a,o]of de)try{const r=await fetch(a,{cache:'no-store',...o});if(r.ok){const b=await r.arrayBuffer();await c?.put(f,new Response(b.slice(0))).catch(()=>{});return b}if(r.status===404)falta=true}catch{}
+  throw new Error(falta?'Este retrato ya no está disponible.':'No pude bajar el retrato. Revisá la conexión y volvé a abrir.');
+}
+const imagen=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const c=lienzo(i.width,i.height);c.getContext('2d').drawImage(i,0,0);ok(c)};i.onerror=no;i.src=src});
+async function abrirRetrato(){
+  $('pegar').hidden=true;quien=buscar();
+  if(!quien){di(comoApp?'Falta el enlace del retrato. Pegalo una sola vez y queda guardado.':'Para ver un retrato, escaneá su código QR o pegá el enlace.');$('pegar').hidden=false;return}
+  let r;
+  try{
+    const b=new Uint8Array(await traer(quien.id)),k=await crypto.subtle.importKey('raw',Uint8Array.from(atob(quien.clave.replace(/-/g,'+').replace(/_/g,'/')+'=='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']).catch(()=>null);
+    try{r=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},k,b.subarray(12))))}catch{throw new Error('El enlace está incompleto. Copialo entero y volvé a probar.')}
+  }catch(e){di(e.message);$('pegar').hidden=false;return}
+  const p=Object.fromEntries(IDS.map(i=>[i,leer(JSON.stringify(r.partes[i]||[]))])),R=armar(p),fijas={};
+  for(const i in r.capas||{}){const o=r.capas[i],C=fijas[i]={x:+o.x,y:+o.y,w:+o.w,h:+o.h,k:+o.k};for(const c of['f','l'])if(/^data:image\/(webp|png);base64,/.test(o[c]||''))C[c]=await imagen(o[c])}
+  R.fijas=fijas;fuerza=lim(+r.fuerza||1.2,.5,2.2);marco=caja(IDS.filter(i=>i!=='abierta').flatMap(i=>p[i]))||R.H;if(/^#[0-9a-f]{6}$/i.test(r.fondo))fondo=r.fondo;rig=R;
+  try{localStorage.setItem('retrato',JSON.stringify(quien))}catch{}
+  navigator.storage?.persist?.().catch(()=>{});
+  vestir(String(r.nombre||'Retrato'));di('');$('empezar').hidden=false;
+  if(!comoApp){$('tip').hidden=false;$('tip').textContent=iOS?'Para que te quede: Compartir y después «Agregar a inicio».':'Para que te quede: menú ⋮ y después «Agregar a pantalla principal».'}
+}
+function vestir(nombre){ // nombre e ícono propios para la pantalla de inicio
+  document.title=nombre;document.querySelector('[name=apple-mobile-web-app-title]').content=nombre;document.body.style.background=document.documentElement.style.background=fondo;
+  document.querySelector('[name=theme-color]').content=fondo;const n=parseInt(fondo.slice(1),16),claro=(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>110;$('tip').style.color=claro?'#1b1a17':'#fff';$('msg').style.background=claro?fondo+'e0':'#fff';
+  const icono=t=>{const c=lienzo(t),g=c.getContext('2d'),e=t*.7/Math.max(marco.w,marco.h);g.fillStyle=fondo;g.fillRect(0,0,t,t);g.translate(t/2,t/2);g.scale(e,e);g.translate(-marco.cx,-marco.cy);dibujarCara(g,rig,REPOSO);return c.toDataURL('image/png')};
+  document.querySelector('[rel=apple-touch-icon]').href=icono(180);document.querySelector('[rel=icon]').href=icono(192);
+  if(!iOS){ // en iPhone no se usa: así el ícono recuerda la dirección completa, con la clave
+    const m={id:location.pathname+'?r='+quien.id,name:nombre,short_name:nombre,lang:'es',start_url:enlace(),scope:location.origin+location.pathname,display:'standalone',background_color:fondo,theme_color:fondo,icons:[192,512].map(t=>({src:icono(t),sizes:t+'x'+t,type:'image/png'}))};
+    const l=document.createElement('link');l.rel='manifest';l.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(m));document.head.append(l)}
+}
+$('pegar').onsubmit=e=>{e.preventDefault();let u;try{u=new URL($('enlace').value.trim())}catch{return di('Ese texto no es un enlace.')}
+  if(!u.searchParams.get('r')||u.hash.length!==23)return di('Ese enlace no es de un retrato, o está incompleto.');history.replaceState(null,'',location.pathname+u.search+u.hash);di('');abrirRetrato()};
+$('copiar').onclick=async()=>{if(!quien)return;try{await navigator.clipboard.writeText(enlace());$('copiar').textContent='Copiado'}catch{}};
+addEventListener('hashchange',()=>location.reload());
+abrirRetrato();
 requestAnimationFrame(cuadro);
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>offline='sí').catch(()=>offline='no se pudo'));
 }
