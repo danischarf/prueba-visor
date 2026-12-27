@@ -9,21 +9,25 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#f8c62b;color:#1b1a17;font:16px/1.35 "Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #escena{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation}
-video{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+#video{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 #pie{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px;justify-items:center;text-align:center}
 button{font:inherit;font-weight:700;border:0;border-radius:14px;min-height:48px;padding:10px 18px;background:#fff;color:#1b1a17}
 #empezar{background:#1b1a17;color:#fff;font-size:20px;min-height:60px;padding:12px 32px}
 #msg{margin:0;padding:6px 12px;border-radius:10px;background:#f8c62be0;max-width:34em}#msg:empty{display:none}
 #tip{margin:0;font-size:14px}#pegar{display:flex;gap:8px}#pegar input{font:inherit;min-height:48px;min-width:0;border:2px solid #1b1a17;border-radius:14px;padding:8px 12px;background:#fff;color:#1b1a17;-webkit-user-select:text;user-select:text}
-#info{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:44px;min-height:44px;padding:0;border-radius:50%;background:#ffffff80}
-#datos{position:fixed;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top));background:#fff;border-radius:14px;padding:14px;-webkit-user-select:text;user-select:text}
-#datos pre{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 inherit;font-family:inherit}
-#datos div{display:flex;gap:8px;flex-wrap:wrap}#datos button{background:#ffe28a}
+#pie[hidden],.oculto{display:none}
+#barra{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:center;flex-wrap:wrap;gap:8px;transition:opacity .25s}
+#barra.lejos{opacity:0;pointer-events:none}
+#barra button,#toma button,#copiar{background:#1b1a17;color:#fff;box-shadow:0 0 0 2px #fff}
+#video-b.graba{background:#d3261a}
+#toma{position:fixed;inset:0;background:#1b1a17;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+#ver{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;width:100%}#ver>*{max-width:100%;max-height:100%;border-radius:12px;position:static;width:auto;height:auto;opacity:1;pointer-events:auto}
+#toma p{margin:0;color:#fff}#toma p:empty{display:none}#toma div:last-child{display:flex;gap:10px}#compartir{background:#fff!important;color:#1b1a17!important}
 </style></head><body>
 <canvas id="escena" aria-label="Retrato animado"></canvas><video id="video" playsinline muted></video>
-<div id="pie"><p id="msg" role="status"></p><form id="pegar" hidden><input id="enlace" aria-label="Enlace del retrato" placeholder="Pegá acá el enlace" autocomplete="off" autocapitalize="off"><button>Abrir</button></form><button id="empezar" hidden>Empezar</button><p id="tip" hidden></p></div>
-<button id="info" aria-label="Datos de la prueba">i</button>
-<div id="datos" hidden><pre id="texto"></pre><div><button id="calibrar">Calibrar</button><button id="copiar">Copiar enlace</button><button id="motor"></button><button id="apagar">Apagar cámara</button></div></div>
+<div id="pie"><p id="msg" role="status"></p><form id="pegar" hidden><input id="enlace" aria-label="Enlace del retrato" placeholder="Pegá acá el enlace" autocomplete="off" autocapitalize="off"><button>Abrir</button></form><button id="empezar" hidden>Empezar</button><p id="tip" hidden></p><button id="copiar" hidden>Copiar enlace</button></div>
+<div id="barra" class="lejos" hidden><button id="foto">Foto</button><button id="video-b">Video</button><button id="calibrar">Calibrar</button><button id="apagar">Apagar cámara</button></div>
+<div id="toma" hidden><div id="ver"></div><p id="toma-msg" role="status"></p><div><button id="descartar">Volver</button><button id="compartir">Compartir</button></div></div>
 <script>const PINCELES={},version=0,lienzo=(w,h=w)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w));c.height=Math.max(1,Math.ceil(h));return c};</script>
 <script src="rig.js"></script><script src="visor.js"></script>
 </body></html>
